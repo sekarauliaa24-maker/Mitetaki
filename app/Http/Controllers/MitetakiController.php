@@ -196,56 +196,60 @@ class MitetakiController extends Controller
             ];
         };
 
-                        $BESTSELLER_MENU = [];
-            $MENU_CATEGORIES = [];
+                   $BESTSELLER_MENU = [];
+        $MENU_CATEGORIES = [];
 
-            try {
-                if (class_exists(Menu::class) && Schema::hasTable('menus')) {
-                    $hasBestseller = Schema::hasColumn('menus', 'is_bestseller');
-                    $hasBestSeller = Schema::hasColumn('menus', 'is_best_seller');
+        try {
+            $allMenus = collect();
 
-                    $menuQuery = Menu::query();
-                    if ($hasBestseller) {
-                        $menuQuery->where('is_bestseller', true);
-                    } elseif ($hasBestSeller) {
-                        $menuQuery->where('is_best_seller', true);
-                    }
+            if (class_exists(Menu::class) && Schema::hasTable('menus')) {
+                $menuQuery = Menu::query();
 
-                    $BESTSELLER_MENU = $menuQuery->latest()->take(3)->get()->map(function ($row) use ($formatMenuItem) {
-                        return $formatMenuItem($row, asset('mitetaki.jpg'), 'Best Seller');
-                    })->all();
+                if (Schema::hasColumn('menus', 'is_bestseller')) {
+                    $BESTSELLER_MENU = (clone $menuQuery)
+                        ->where('is_bestseller', true)
+                        ->latest()
+                        ->take(3)
+                        ->get()
+                        ->map(function ($row) use ($formatMenuItem) {
+                            return $formatMenuItem($row, asset('mitetaki.jpg'), 'Best Seller');
+                        })
+                        ->all();
+                } elseif (Schema::hasColumn('menus', 'is_best_seller')) {
+                    $BESTSELLER_MENU = (clone $menuQuery)
+                        ->where('is_best_seller', true)
+                        ->latest()
+                        ->take(3)
+                        ->get()
+                        ->map(function ($row) use ($formatMenuItem) {
+                            return $formatMenuItem($row, asset('mitetaki.jpg'), 'Best Seller');
+                        })
+                        ->all();
                 }
 
-                if (class_exists(Category::class) && Schema::hasTable('categories')) {
-                    $catQuery = Category::query();
-                    if (class_exists(Menu::class) && method_exists(Category::class, 'menus')) {
-                        $catQuery->with('menus');
-                    }
-
-                    $MENU_CATEGORIES = $catQuery->get()->map(function ($cat) use ($formatMenuItem) {
-                        $catName = $cat->name ?? $cat->nama ?? 'Kategori';
-                        $catId   = $cat->slug ?? Str::slug($catName ?: 'kategori-' . ($cat->id ?? 'item'));
-                        $catNote = $cat->description ?? $cat->deskripsi ?? $cat->note ?? 'Pilihan menu dari kategori ini.';
-
-                        $rawMenus = method_exists($cat, 'menus') ? ($cat->menus ?? collect()) : collect();
-                        $items = collect($rawMenus)->map(function ($row) use ($formatMenuItem, $catName) {
-                            return $formatMenuItem($row, asset('mitetaki.jpg'), $catName);
-                        })->all();
-
-                        return [
-                            'id'    => $catId,
-                            'label' => $catName,
-                            'note'  => $catNote,
-                            'items' => $items,
-                        ];
-                    })->all();
-                }
-            } catch (\Throwable $e) {
-                $BESTSELLER_MENU = [];
-                $MENU_CATEGORIES = [];
+                $allMenus = $menuQuery->latest()->get()->map(function ($row) use ($formatMenuItem) {
+                    return $formatMenuItem($row, asset('mitetaki.jpg'), 'Menu');
+                });
             }
 
+            if (class_exists(Category::class) && Schema::hasTable('categories')) {
+                $MENU_CATEGORIES = Category::query()->get()->map(function ($cat, $index) {
+                    $catName = $cat->name ?? $cat->nama ?? ('Kategori ' . ($index + 1));
+                    $catId   = $cat->slug ?? Str::slug($catName ?: 'kategori-' . ($cat->id ?? $index));
+                    $catNote = $cat->description ?? $cat->deskripsi ?? $cat->note ?? '';
 
+                    return [
+                        'id'    => $catId,
+                        'label' => $catName,
+                        'note'  => $catNote,
+                    ];
+                })->all();
+            }
+        } catch (\Throwable $e) {
+            $BESTSELLER_MENU = [];
+            $MENU_CATEGORIES = [];
+            $allMenus = collect();
+        }
 
             $INSTAGRAM = [
             ['img' => asset('mitetaki.jpg'), 'caption' => 'Suasana hangat di Mitetaki Ende',     'likes' => 84,  'comments' => 7],
