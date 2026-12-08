@@ -360,64 +360,65 @@
         </div>
     </section>
 
-    <!-- ========== MENU ========== -->
+   <!-- ========== KATALOG MENU ========== -->
     <section id="menu" class="relative min-h-[100svh] w-full py-20 sm:py-24 grain-overlay">
         <div class="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div class="text-center max-w-2xl mx-auto mb-10 sm:mb-12">
-                <p class="font-script text-2xl sm:text-3xl text-amber-600 dark:text-amber-400 mb-1">Pilihan Seduhan &amp; Sajian</p>
+            <div class="text-center max-w-2xl mx-auto mb-10">
+                <p class="font-script text-2xl sm:text-3xl text-amber-600 dark:text-amber-400 mb-1">Pilihan Seduhan &amp; Hidangan</p>
                 <h2 class="font-display text-3xl sm:text-5xl font-bold tracking-tight">Menu Mitetaki</h2>
-                <p class="mt-2 text-coffee/70 dark:text-cream/70 text-sm sm:text-base">
-                    Kopi lokal, minuman hangat, dan camilan untuk menemani waktu santai kamu.
+                <p class="mt-2 text-sm sm:text-base text-coffee/70 dark:text-cream/70">
+                    Kopi Bajawa, minuman hangat maupun dingin, serta teman cerita di Ende.
                 </p>
             </div>
 
-            @if (! empty($BESTSELLER_MENU))
+            <!-- Kategori (Terpisah dari Menu) -->
+            @if (! empty($MENU_CATEGORIES))
                 <div class="mb-12">
-                    <h3 class="font-display text-xl sm:text-2xl font-bold mb-5">Favorit / Best Seller</h3>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
-                        @foreach ($BESTSELLER_MENU as $item)
-                            <x-menu-card :item="$item" />
+                    <h3 class="font-display text-xl sm:text-2xl font-bold mb-4">Kategori</h3>
+                    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                        @foreach ($MENU_CATEGORIES as $cat)
+                            <div class="rounded-2xl border border-sand dark:border-coffee-darker bg-ivory dark:bg-coffee-dark p-4">
+                                <h4 class="font-display font-bold text-base">{{ $cat['label'] ?? 'Kategori' }}</h4>
+                                @if (! empty($cat['note']))
+                                    <p class="mt-1 text-xs text-coffee/65 dark:text-cream/65">{{ $cat['note'] }}</p>
+                                @endif
+                            </div>
                         @endforeach
                     </div>
                 </div>
             @endif
 
-            @if (! empty($MENU_CATEGORIES))
-                <div class="space-y-12">
-                    @foreach ($MENU_CATEGORIES as $cat)
-                        <div id="kategori-{{ $cat['id'] ?? $loop->index }}">
-                            <div class="mb-5">
-                                <h3 class="font-display text-xl sm:text-2xl font-bold">
-                                    {{ $cat['label'] ?? 'Kategori Menu' }}
-                                </h3>
-                                @if (! empty($cat['note']))
-                                    <p class="mt-1 text-xs sm:text-sm text-coffee/65 dark:text-cream/65">
-                                        {{ $cat['note'] }}
-                                    </p>
-                                @endif
-                            </div>
+            <!-- Best Seller -->
+            <div class="mb-12">
+                <h3 class="font-display text-2xl font-bold mb-5">Best Seller</h3>
+                @if (! empty($BESTSELLER_MENU))
+                    <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                        @foreach ($BESTSELLER_MENU as $item)
+                            @include('katlog.menu-card', ['item' => $item, 'featured' => true])
+                        @endforeach
+                    </div>
+                @else
+                    <div class="rounded-2xl border border-sand dark:border-coffee-darker bg-ivory dark:bg-coffee-dark p-5 text-sm text-coffee/70 dark:text-cream/70">
+                        Belum ada menu best seller.
+                    </div>
+                @endif
+            </div>
 
-                            @if (! empty($cat['items']))
-                                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
-                                    @foreach ($cat['items'] as $item)
-                                        <x-menu-card :item="$item" />
-                                    @endforeach
-                                </div>
-                            @else
-                                <p class="text-sm text-coffee/60 dark:text-cream/60">
-                                    Belum ada menu pada kategori ini.
-                                </p>
-                            @endif
-                        </div>
-                    @endforeach
-                </div>
-            @elseif (empty($BESTSELLER_MENU))
-                <div class="rounded-3xl border border-sand dark:border-coffee-darker bg-ivory dark:bg-coffee-dark p-8 text-center">
-                    <p class="text-sm sm:text-base text-coffee/70 dark:text-cream/70">
-                        Menu sedang disiapkan atau tabel menu belum terisi.
-                    </p>
-                </div>
-            @endif
+            <!-- Semua Menu -->
+            <div>
+                <h3 class="font-display text-2xl font-bold mb-5">Semua Menu</h3>
+                @if (! empty($SEMUA_MENU))
+                    <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                        @foreach ($SEMUA_MENU as $item)
+                            @include('katlog.menu-card', ['item' => $item, 'featured' => false])
+                        @endforeach
+                    </div>
+                @else
+                    <div class="rounded-2xl border border-sand dark:border-coffee-darker bg-ivory dark:bg-coffee-dark p-6 text-sm text-coffee/70 dark:text-cream/70">
+                        Belum ada data menu di tabel <code class="font-mono">menus</code>.
+                    </div>
+                @endif
+            </div>
         </div>
     </section>
 
