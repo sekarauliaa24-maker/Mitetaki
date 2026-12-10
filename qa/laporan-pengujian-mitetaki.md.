@@ -1,0 +1,40 @@
+# Laporan Pengujian Alur (QA) — Website Mitetaki Kedai
+
+- **Objek Uji:** Website Mitetaki Kedai (alur pengunjung, katalog menu, informasi tambahan, dan lokasi)
+- **Branch:** `qa/pengujian-mitetaki`
+- **Jumlah Skenario Diuji:** 5 skenario
+- **Ringkasan Status:** 3 Berhasil, 2 Gagal
+
+---
+
+## 1. Ringkasan Hasil Pengujian
+
+| Status | Jumlah Skenario | Keterangan |
+| :--- | :---: | :--- |
+| **Berhasil** | 3 | Skenario #1, #4 (dengan catatan *broken image* pada sebagian *thumbnail*), dan #5 |
+| **Gagal** | 2 | Skenario #2 dan #3 (katalog menu kosong / belum ada data pada tabel `menus`) |
+| **Total** | **5** | Seluruh skenario pada tabel uji alur telah dievaluasi |
+
+---
+
+## 2. Rincian Tabel Uji Alur (5 Skenario)
+
+| No | Skenario Pengujian | Prasyarat / Data Uji | Langkah Pengujian | Hasil yang Diharapkan | Hasil Aktual | Status |
+| :---: | :--- | :--- | :--- | :--- | :--- | :---: |
+| **1** | Alur normal: pengunjung membuka halaman beranda | Website dapat diakses melalui browser. | 1. Buka alamat website.<br>2. Tunggu halaman selesai dimuat. | Halaman beranda tampil dan menampilkan informasi operasional, profil kedai, serta tombol menuju katalog. | Halaman beranda tampil dengan identitas Mitetaki (Kopi Bajawa & Ruang Cerita, Ende), navigasi (`Home`, `Cerita`, `Tim`, `Menu`, `Acara`, `Galeri`, `Kontak`), serta tombol **Lihat Menu Hari Ini** dan **Petunjuk Arah**. | **Berhasil** |
+| **2** | Alur normal: mencari dan memilih menu yang tersedia | Katalog memiliki menu yang tersedia, misalnya kopi atau makanan berat. | 1. Buka katalog menu.<br>2. Cari menu atau pilih kategori.<br>3. Pilih salah satu menu.<br>4. Lihat detail menu. | Menu yang dipilih tampil pada detail/pop-up dan dapat ditambahkan ke panel kalkulasi estimasi belanja melalui tombol **“+ catat”**. | Halaman Menu Mitetaki terbuka, namun pada bagian *Best Seller* tampil *"Belum ada menu best seller."* dan pada *Semua Menu* tampil *"Belum ada data menu di tabel menus."* sehingga menu tidak dapat dipilih atau dicatat. | **Gagal** |
+| **3** | Kasus gagal: menu tidak tersedia atau habis | Pilih menu yang diberi status tidak tersedia/habis. | 1. Buka katalog menu.<br>2. Pilih menu berstatus habis.<br>3. Periksa informasi pada detail menu. | Menu ditampilkan dengan label **“habis”** dan tombol untuk mencatat menu tidak dapat digunakan/diklik. | Tidak dapat diuji karena tabel `menus` belum memiliki data menu (tampil *"Belum ada data menu di tabel menus."*). | **Gagal** |
+| **4** | Alur normal: melihat galeri foto acara | Galeri foto acara kedai tersedia. | 1. Buka bagian informasi tambahan.<br>2. Pilih menu **“Lihat galeri foto acara”**. | Halaman atau bagian galeri menampilkan koleksi foto acara kedai. | Bagian galeri menampilkan *feed*/koleksi acara dari `@mitetaki.ende` (1.2RB pengikut, 84 postingan) beserta daftar acara seperti *jamming session* dan *live music*, namun beberapa *thumbnail* gambar gagal dimuat (*broken image*). | **Berhasil** |
+| **5** | Kasus pengecualian: membuka tautan lokasi atau media sosial | Tombol Google Maps, WhatsApp, dan Instagram tersedia; koneksi internet aktif. | 1. Buka bagian informasi tambahan.<br>2. Pilih **“Buka peta lokasi”**. <br>3. Klik salah satu tombol Google Maps, WhatsApp, atau Instagram. | Tautan membuka layanan yang sesuai. Jika layanan atau koneksi tidak tersedia, website tetap dapat digunakan dan pengguna mendapat informasi bahwa tautan gagal dibuka. | Tautan Google Maps, WhatsApp, dan Instagram telah dikonfirmasi berfungsi seluruhnya oleh pengguna (termasuk tautan `@mitetaki.ende` dan tombol ikuti Instagram yang tampil pada antarmuka). | **Berhasil** |
+
+---
+
+## 3. Temuan Bug & Catatan Tindak Lanjut
+
+1. **Data Katalog Menu Kosong (Skenario #2 & #3 — Status: Gagal)**
+   - **Temuan:** Saat membuka katalog menu, bagian *Best Seller* menampilkan *"Belum ada menu best seller."* dan *Semua Menu* menampilkan *"Belum ada data menu di tabel menus."* Akibatnya, pemilihan menu, penambahan ke panel kalkulasi estimasi belanja (`+ catat`), maupun pengujian menu berstatus *"habis"* belum dapat dijalankan secara penuh.
+   - **Tindak Lanjut:** Lakukan *seeding* / pengisian data awal pada tabel `menus` (termasuk minimal satu item berstatus habis) lalu uji ulang Skenario #2 dan #3.
+
+2. **Sebagian Thumbnail Galeri Gagal Dimuat (Skenario #4 — Status: Berhasil dengan Catatan)**
+   - **Temuan:** *Feed* `@mitetaki.ende` (1.2RB pengikut, 84 postingan) serta informasi acara (*jamming session* dan *live music*) sudah tampil, tetapi beberapa *thumbnail* gambar mengalami *broken image*.
+   - **Tindak Lanjut:** Periksa URL aset/gambar *thumbnail* pada galeri atau *feed* acara agar semua gambar termuat dengan baik.
