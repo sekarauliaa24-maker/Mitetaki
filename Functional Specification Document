@@ -1,0 +1,301 @@
+Functional Specification Document (FSD)
+Sistem Informasi Katalog Digital & CMS Kedai Mitetaki
+
+Dokumen Spesifikasi Fungsional ini menyusun arsitektur sistem, aturan validasi, alur logika proses, struktur basis data, serta spesifikasi antarmuka pemrograman aplikasi (API) untuk platform web interaktif UMKM Kedai Mitetaki.
+1. Arsitektur Teknis & Ruang Lingkup Sistem
+Platform dirancang menggunakan arsitektur decoupled (Headless CMS & REST API Backend) untuk mendukung performa tinggi, keandalan SEO, serta kemudahan pengelolaan konten menu dan interaksi pelanggan secara real-time.
+1.1 Arsitektur Perangkat Lunak
+Backend Framework: Laravel LTS (Modular MVC & REST API Provider).
+Autentikasi API: Laravel Sanctum (Stateful session cookie untuk CMS internal / Bearer token untuk SPA client).
+Database Management System: MySQL 8.x Engine InnoDB dengan relasi Foreign Key strict.
+Frontend Web Publik: Static Landing Page / Jamstack Architecture (HTML5, Tailwind CSS, Vanilla JS Fetch) dengan optimasi performa Core Web Vitals.
+Admin CMS Portal: Single Page Application / Blade Dynamic View terlindungi autentikasi session-based Sanctum.
+Storage Driver: Local Disk Storage (storage/app/public) dengan symlink publik via php artisan storage:link.
+1.2 Batasan Ruang Lingkup (Scope of Work)
+In-Scope:
+Manajemen autentikasi berbasis peran (Admin).
+Pengelolaan master data Menu, Kategori, dan Kegiatan/Promo.
+Logging telemetri interaksi pengguna (Klik menu, tombol pesan, reservasi).
+Agregasi analitik data minat menu terpopuler pada panel dashboard.
+API publik untuk konsumsi katalog dinamis.
+Out-of-Scope (Eksklusi Sistem):
+Modul Point of Sale (POS) kasir fisik dan pencatatan inventaris bahan baku.
+Integrasi Payment Gateway / Checkout virtual account / QRIS native (pemesanan sepenuhnya dialihkan ke jalur WhatsApp API resmi).
+Manajemen pengiriman logistik / multi-kurir eksternal.
+2. Modul Fungsional
+FEAT-01: Autentikasi & Manajemen Peran Pengguna
+Modul ini mengontrol otentikasi identitas dan otorisasi akses ke Content Management System (CMS) Kedai Mitetaki.
+2.1 Aktor & Hak Akses
+Admin: Memiliki akses penuh terhadap mutasi data pengguna (create staff, reset password), seluruh katalog menu, promo, log agregat, serta parameter sistem.
+2.2 Spesifikasi Input & Validasi Data
+Parameter Input
+Tipe Data
+Aturan Validasi Laravel
+Deskripsi Bisnis
+name
+ String
+required|string|max:100
+Nama lengkap penanggung jawab akun.
+email
+ String
+required|email:rfc,dns|unique:users,email
+Akun surat elektronik resmi operasional.
+password
+ String
+required|string|min:8
+Kata sandi aman akun CMS.
+role
+ Enum
+required|in:admin,staf
+Peran hak akses otorisasi.
+
+2.3 Alur Logika Login & Session Sanctum
+Klien mengirim request HTTP POST ke endpoint /api/auth/login membawa payload email dan password.
+Backend melakukan sanitasi input dan validasi format form request.
+Controller mengeksekusi Auth::attempt(['email' => $email, 'password' => $password]).
+Jika verifikasi identitas gagal, sistem mengembalikan respon 401 Unauthorized dengan pesan error standar: "Kredensial yang diberikan tidak cocok dengan data kami."
+Jika verifikasi sukses:
+Sistem menghapus token lama yang berstatus stale jika relevan.
+Backend membuat token otentikasi via Laravel Sanctum: $user->createToken('cms_token', [$user->role])->plainTextToken.
+Sistem mencatat timestamp last_login_at ke basis data.
+Payload respon 200 OK dikembalikan membawa token, informasi identitas user, dan role scope.
+2.4 Kriteria Selesai (Definition of Done)
+Token otentikasi Sanctum diterbitkan secara konsisten pada login berhasil dan ditolak jika kredensial salah.
+Middleware auth:sanctum dan gate authorization role:admin memblokir seluruh rute admin dari request.
+Pengujian unit/feature test untuk skenario: Login valid, Password salah, Akun non-aktif, Proteksi brute force (Rate Limiter 5 attempt/menit) mencapai pass rate 100%.
+FEAT-02: Modul Master Data Menu & Kategori
+Modul inti untuk memetakan inventaris katalog sajian makanan dan minuman Kedai Mitetaki.
+2.1 Atribut Entitas Menu
+Kolom
+Tipe Database
+Nullable
+Keterangan & Validasi
+id
+BigInteger (PK)
+ No
+Auto Increment.
+kategori_id
+BigInteger (FK)
+ No
+Terhubung ke tabel kategoris.id (onDelete: restrict).
+nama_menu
+Varchar(150)
+ No
+required|string|max:150
+slug
+Varchar(180)
+ No
+URL-friendly slug, unik secara global.
+deskripsi
+Text
+ Yes
+Deskripsi komposisi & rasa (nullable|string).
+harga
+Decimal(12,2)
+ No
+required|numeric|min:0
+is_tersedia
+Boolean
+ No
+required|boolean (Default: true/Tersedia).
+foto_url
+Varchar(255)
+ Yes
+File input: image|mimes:jpeg,png,webp|max:2048.
+
+2.2 Alur CRUD & Pipeline Upload Gambar
+Create/Update Menu:
+Pengguna mengisi form pada CMS. Request dikirim dalam format multipart/form-data.
+Form Request memvalidasi batasan payload (Maksimum 2MB, ekstensi strictly .jpg, .jpeg, .png, .webp).
+Jika terdapat berkas gambar:
+Sistem mengenerate hash filename unik: hashName = time() . '_' . Str::random(10) . '.' . $file->extension().
+Sistem mengunggah berkas ke direktori /storage/app/public/menus/.
+Jika operasi berupa update dan record lama memiliki file gambar, sistem menghapus file lama dari storage via Storage::disk('public')->delete($oldPath).
+Sistem menulis data transaksional ke basis data via Eloquent ORM.
+Delete Menu:
+Sistem menerapkan Soft Deletes atau pemutusan kaitan foreign key yang aman. Berkas aset foto terkait diarsipkan/dibersihkan sesuai retensi storage.
+2.3 Kriteria Selesai (Definition of Done)
+Form upload menolak berkas dengan ukuran > 2048 KB dengan pesan validasi HTTP 422: "Ukuran foto menu tidak boleh melebihi 2MB."
+Perubahan status is_tersedia (Toggle Switch) ter-update secara real-time via AJAX/Fetch PATCH dan langsung terefleksi pada output API publik.
+Asset foto tersimpan secara benar pada symlink storage dan dapat diakses publik via fully-qualified URL.
+FEAT-03: Modul Master Data Promo & Kegiatan
+Modul publikasi acara rutin dan promosi tematik Kedai Mitetaki, seperti "Jumat Berkah" atau "Live Jamming Session".
+3.1 Spesifikasi Skema Data
+Kolom
+Tipe Data
+Deskripsi Fungsional
+judul
+ Varchar(200)
+Judul promo/event (required|string|max:200).
+jenis
+ Enum
+Pilihan tipe acara: jumat_berkah, live_jamming, diskon_khusus.
+deskripsi
+ Text
+Rincian ketentuan, benefit pelanggan, atau lineup musisi.
+tanggal_mulai
+ Datetime
+Waktu permulaan periode promo/event.
+tanggal_selesai
+ Datetime
+Waktu berakhir periode promo/event.
+banner_url
+ Varchar(255)
+Path file poster promosi (max:2048KB).
+is_active
+ Boolean
+Flag aktif publikasi (true tampil, false tersembunyi).
+
+3.2 Alur Sinkronisasi Katalog Publik
+Admin membuat entitas promo baru dengan mengunggah materi visual poster dan memilih tipe event.
+Middleware basis data memastikan integritas rentang tanggal: tanggal_selesai >= tanggal_mulai.
+Saat website landing page publik dimuat, frontend mengeksekusi request GET /api/v1/promos/active.
+Query builder backend mengevaluasi kriteria keterlihatan:
+WHERE is_active = 1
+WHERE (tanggal_selesai >= NOW() OR tanggal_selesai IS NULL)
+Data JSON dikembalikan dan script client merender banner highlight secara dinamis pada modal pengumuman dan seksi banner promosi.
+3.3 Kriteria Selesai (Definition of Done)
+Banner otomatis tidak ditampilkan pada endpoint publik ketika parameter waktu melewati tanggal_selesai meskipun admin lupa menonaktifkan status is_active.
+Filter kategori event (misal: "Jumat Berkah") berfungsi presisi pada katalog promosi.
+FEAT-04: Pencatatan Log Interaksi & Alur Reservasi WA
+Modul pencatatan analitik berbasis interaksi pengguna tanpa melanggar privasi, melacak konversi minat menu ke pesanan WhatsApp.
+4.1 Aktor Terlibat
+Pengunjung (Web Client): Menjelajahi katalog, menekan tombol interaksi menu atau reservasi tempat.
+System Logger (Worker Service): Menangkap sinyal AJAX, memvalidasi metadata request, dan melakukan penulisan batch ke tabel log_interaksis.
+4.2 Spesifikasi Struktur Data Log Interaksi
+Atribut Kolom
+Tipe Data
+Deskripsi
+id
+BigInteger (PK)
+Unique Identifier Log.
+menu_id
+BigInteger (FK)
+Nullable. ID menu jika interaksi spesifik item tertentu.
+tipe_aksi
+Enum
+Tipe aksi: view_detail, click_order_wa, click_reserve_wa.
+ip_address
+Varchar(45)
+IPv4/IPv6 client untuk kalkulasi unique visitor.
+user_agent
+Text
+Identifier platform perangkat dan browser pengguna.
+created_at
+Timestamp
+Timestamp presisi pencatatan interaksi.
+
+4.3 Alur Event Logging & Redirect WhatsApp
+Pengunjung menekan tombol interaksi "Pesan via WhatsApp" pada kartu menu tertentu.
+Script JavaScript mencegah aksi navigasi langsung sesaat (e.preventDefault()).
+Client mengirim payload telemetri non-blocking via navigator.sendBeacon atau fetch() asinkron:
+Target: POST /api/v1/interactions/log
+Body: { menu_id: 14, tipe_aksi: "click_order_wa" }
+Controller memproses request secara asynchronous, membaca request()->ip() serta header User-Agent, lalu menyimpan record ke tabel log_interaksis.
+Browser memformat string pesan otomatis:
+https://api.whatsapp.com/send?phone=6281234567890&text=Halo%20Kedai%20Mitetaki,%20saya%20ingin%20memesan%20Menu:%20[Nama_Menu]
+Tab browser pengguna secara seamless diarahkan ke tautan deep-link WhatsApp Web / Mobile Application.
+4.4 Kriteria Selesai (Definition of Done)
+Event tracking tidak memblokir redirect pengguna ke WhatsApp lebih dari 150ms jika jaringan mengalami latensi (menggunakan timeout fallback).
+Log mencatat IP address, user agent, dan ID menu secara akurat pada database.
+FEAT-05: Modul Dashboard Analitik & Agregasi Menu
+Menyediakan visibilitas bisnis bagi pemilik kedai mengenai sajian yang paling diminati berdasarkan metrik interaksi langsung konsumen.
+5.1 Aktor & Parameter Masukan
+Aktor: Staf Operasional, Pemilik Usaha (Admin).
+Filter Masukan: Parameter rentang tanggal start_date dan end_date (Pilihan preset: Hari Ini, 7 Hari Terakhir, 30 Hari Terakhir, Kustom).
+5.2 Logika Pemrosesan & Query Agregasi
+Backend mengeksekusi kalkulasi performa menu terpopuler dengan mengagregasi relasi tabel menus dan log_interaksis menggunakan kueri SQL teroptimasi:
+
+SELECT 
+    m.id AS menu_id,
+    m.nama_menu,
+    k.nama_kategori,
+    COUNT(l.id) AS total_interaksi,
+    SUM(CASE WHEN l.tipe_aksi = 'click_order_wa' THEN 1 ELSE 0 END) AS total_pesan_wa,
+    SUM(CASE WHEN l.tipe_aksi = 'view_detail' THEN 1 ELSE 0 END) AS total_dilihat
+FROM menus m
+INNER JOIN kategoris k ON m.kategori_id = k.id
+LEFT JOIN log_interaksis l ON m.id = l.menu_id 
+    AND l.created_at BETWEEN '2024-03-01 00:00:00' AND '2024-03-31 23:59:59'
+GROUP BY m.id, m.nama_menu, k.nama_kategori
+ORDER BY total_pesan_wa DESC, total_interaksi DESC
+LIMIT 5;
+5.3 Komponen Visualisasi Antarmuka
+Metrics Card Overview:
+Total Kunjungan Katalog (Unique IPs).
+Total Konversi Klik Pemesanan WhatsApp.
+Total Klik Reservasi Meja/Tempat.
+Menu Terlaris Bulan Ini (Top Performer).
+Tabel Visual Top 5 Menu Terfavorit: Menampilkan ranking 1 hingga 5, thumbnail foto menu, kategori sajian, jumlah total interaksi, serta rasio klik order WhatsApp.
+5.4 Kriteria Selesai (Definition of Done)
+Eksekusi kueri agregasi dashboard memiliki waktu pemrosesan < 500ms pada volume pengujian 100.000 row data interaksi log (dibantu indexing pada kolom menu_id, tipe_aksi, dan created_at).
+Filter rentang tanggal memperbarui visualisasi metrik secara asinkron (reaktif) tanpa reload seluruh halaman panel CMS.
+FEAT-06: Endpoints REST API Sanctum & Standar Deployment
+Menyediakan interface terstandardisasi bagi integrasi client-server serta prosedur delivery aplikasi menuju staging server.
+6.1 Daftar Endpoint REST API
+HTTP Verb
+Path Endpoint
+Proteksi Akses
+Fungsi / Deskripsi Entitas
+ POST
+ /api/v1/auth/login
+ Public (Guest)
+Login kredensial & penerbitan Bearer Token.
+ POST
+ /api/v1/auth/logout
+ Protected (Sanctum)
+Revoke token aktif pengguna saat ini.
+ GET
+ /api/v1/public/menus
+ Public
+Daftar seluruh menu dengan relasi kategori & ketersediaan.
+ GET
+ /api/v1/public/promos
+ Public
+Daftar promosi & kegiatan yang berstatus aktif.
+ POST
+ /api/v1/interactions/log
+ Public
+Endpoint penampung log aksi pengguna.
+ GET
+ /api/v1/admin/menus
+ Protected (Staff, Admin)
+Daftar menu lengkap untuk keperluan internal.
+ POST
+ /api/v1/admin/menus
+ Protected (Staff, Admin)
+Menambah menu baru (Payload Multipart).
+ PUT/PATCH
+ /api/v1/admin/menus/{id}
+ Protected (Staff, Admin)
+Memperbarui data detail atau stok ketersediaan menu.
+ DELETE
+ /api/v1/admin/menus/{id}
+ Protected (Admin Only)
+Menghapus permanen atau soft delete entitas menu.
+ GET
+ /api/v1/admin/analytics/top-menus
+ Protected (Staff, Admin)
+Mengambil payload rekap agregat menu terpopuler.
+
+6.2 Standar Deployment Lingkungan Staging
+Lingkungan Server: Linux Ubuntu 22.04 LTS, Nginx Web Server, PHP 8.2-FPM, MySQL 8.0.
+Manajemen Environment (.env Staging):
+APP_ENV=staging
+APP_DEBUG=false
+Konfigurasi database, CORS policy domain staging, dan driver cache Redis/Database.
+Prosedur Otomasi Rilis (Deployment Steps):
+Clone/Pull branch repository staging.
+Instalasi dependency produksi: composer install --no-dev --optimize-autoloader.
+Eksekusi migrasi & seed skema: php artisan migrate --force.
+Optimasi cache internal:
+php artisan config:cache
+php artisan route:cache
+php artisan view:cache
+Setup penyimpanan berkas: php artisan storage:link.
+Restart service worker background & PHP-FPM daemon.
+6.3 Kriteria Selesai QA & Deployment Staging
+Seluruh endpoint pada koleksi API lolos uji pengujian automasi Postman/Newman dengan status kode respon HTTP yang sesuai (200, 201, 401, 403, 422).
+Backend staging terlindungi sertifikat SSL/TLS (HTTPS) penuh tanpa mixed content issue.
+Frontend static staging berhasil berkomunikasi dengan backend staging dengan pengaturan CORS_ALLOWED_ORIGINS yang presisi.
+
