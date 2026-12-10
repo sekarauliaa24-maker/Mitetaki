@@ -1,0 +1,89 @@
+Product Requirements Document (PRD)
+Platform Katalog Digital & CMS Kedai Mitetaki
+1. Latar Belakang & Problem Statement
+1.1 Profil Bisnis
+Kedai Mitetaki merupakan entitas UMKM kuliner yang berlokasi di Ende Tengah. Usaha ini melayani pelanggan makan di tempat (dine-in) serta pesanan langsung melalui saluran komunikasi WhatsApp, menyajikan aneka olahan mie, camilan, dan minuman khas.
+1.2 Masalah Operasional
+Ketergantungan Tunggal pada Pemilik (Overload): Pemilik kedai, Bapak Ibrahim Sumbi, menghadapi beban kognitif dan operasional harian yang tinggi karena pertanyaan rutin calon konsumen terkait ketersediaan menu, rincian harga, info promo, dan program mingguan dialihkan langsung ke kontak pribadinya.
+Informasi Statis & Tidak Terpusat: Pembaruan item menu, perubahan harga, dan agenda khusus (seperti event "Jumat Berkah") disebarkan secara manual lewat story media sosial yang cepat hilang, menyebabkan friksi komunikasi berulang.
+Batasan Solusi POS (Point of Sale): Pemilik secara eksplisit menolak penggantian sistem kasir karena operasional kasir fisik telah terbiasa menggunakan aplikasi Empos. Oleh karena itu, pengadaan sistem kasir baru tidak relevan dan justru berisiko menimbulkan resistensi pengguna.
+1.3 Solusi yang Diusulkan
+Membangun web platform terintegrasi yang mencakup Katalog Digital Publik Responsif untuk mempermudah calon pembeli mengeksplorasi penawaran produk serta Content Management System (CMS) Admin Ringan yang memfasilitasi staf atau pemilik dalam memperbarui data inventaris display secara mandiri tanpa mengubah alur kasir eksisting.
+2. Tujuan Proyek & Standar Teknis Tim
+2.1 Tujuan Proyek
+Menyediakan media informasi terpusat yang dapat diakses publik secara instan tanpa proses login/registrasi.
+Mengalihkan beban penjelasan menu manual dari pemilik ke antarmuka katalog digital berbasis web.
+Menyediakan data terukur mengenai minat konsumen melalui pencatatan interaksi klik item dan klik reservasi ke WhatsApp.
+2.2 Distribusi Beban Teknis Tim (4 Siswa)
+Agar memenuhi kompetensi rekayasa perangkat lunak dan portofolio kejuruan yang seimbang antar-anggota, arsitektur sistem dibagi menjadi modul-modul berikut:
+
+Komponen Arsitektur
+Fokus Modul
+Penanggung Jawab
+Luaran Teknis
+Keamanan & Akun
+Autentikasi & Otorisasi
+Siswa 1
+Laravel Sanctum API, Role Management (Admin & Staff), Middleware Guards
+Katalog & Media
+Master Data Menu & Kategori
+Siswa 2
+CRUD Master Menu/Kategori, Validasi Upload Gambar, Asset Storage Handling
+Campaign & Promosi
+Master Data Promo & Event
+Siswa 3
+CRUD Promo Diskon, Penjadwalan Status Event "Jumat Berkah", Endpoint Feed
+Metrik & Integrasi
+Log Traksi, Agregasi & Deploy
+Siswa 4
+Logging Interaksi, Query Agregasi Dashboard, Konfigurasi Staging Server
+
+3. Cakupan Fitur MVP (Must-Have)
+FEAT-01: Autentikasi Multi-Role (CMS Admin)
+Akses CMS terlindungi menggunakan autentikasi sesi/token.
+Role Admin (Owner): Memiliki hak penuh untuk mengelola pengguna CMS lain, mengedit master data, promo, dan melihat dasbor metrik bisnis.
+Mekanisme reset password dan proteksi brute force.
+FEAT-02: Manajemen Menu & Kategori
+Master data kategori (contoh: Makanan Berat, Camilan, Minuman Dingin, Kopi).
+CRUD item menu lengkap: nama menu, deskripsi, harga regular, badge status (Tersedia / Habis / Rekomendasi).
+Manajemen upload file gambar produk teroptimasi (kompresi dan standardisasi rasio aspek).
+FEAT-03: Manajemen Promo & Event "Jumat Berkah"
+CRUD item promo terikat periode (tanggal mulai dan selesai) atau diskon persentase/nominal.
+Modul khusus aktivasi tagar dan banner dinamis "Jumat Berkah" dengan toggle aktif/nonaktif cepat.
+Prioritas penayangan promo pada bagian teratas antarmuka katalog publik.
+FEAT-04: Pelacakan Klik & Generator Tautan WhatsApp
+Setiap kartu menu pada katalog publik dilengkapi tombol Order/Tanya via WA.
+Generator format teks otomatis: "Halo Kedai Mitetaki, saya ingin memesan: [Nama Menu] seharga [Harga]".
+Mekanisme pencatatan event logging (tanpa menyimpan data pribadi pengguna) untuk mencatat:
+Timestamp interaksi.
+ID Menu atau ID Promo yang memicu klik.
+Tipe interaksi (Lihat Detail vs Klik Lanjut WhatsApp).
+FEAT-05: Dashboard Analitik & Rekap Ringkas
+Ringkasan metrik utama pada CMS: Total menu aktif, total promo berjalan, total klik WhatsApp bulan berjalan.
+Tabel agregasi Menu Terpopuler: Menampilkan peringkat menu yang paling sering diklik atau ditanyakan via WhatsApp.
+Filter rentang waktu sederhana (7 hari terakhir, 30 hari terakhir, Sepanjang Waktu).
+FEAT-06: Endpoint REST API & Lingkungan Staging
+Penyediaan API berbasis Laravel Sanctum yang terstruktur rapi untuk konsumsi katalog:
+GET /api/v1/categories & GET /api/v1/menus (Filterable & Searchable).
+GET /api/v1/promos/active.
+POST /api/v1/analytics/click-log.
+Dokumentasi API (Postman Collection / Swagger).
+Implementasi deployment pada server staging (VPS / Cloud PaaS) dengan konfigurasi CI/CD dasar.
+4. Batasan Ruang Lingkup (Out-of-Scope)
+Untuk menjaga fokus pengembangan dan mematuhi preferensi operasional pemilik kedai, batasan berikut ditetapkan:
+
+Sistem Kasir / POS Digital: Aplikasi tidak menangani transaksi meja, pembuatan nomor struk, split-bill, perhitungan laci kas, atau sinkronisasi dengan hardware thermal printer kasir. Operasional kasir tetap berjalan penuh di aplikasi eksisting (Empos).
+Payment Gateway Terintegrasi: Tidak ada pemrosesan transaksi pembayaran langsung (QRIS API, Virtual Account, Kartu Kredit). Transaksi diselesaikan langsung di kasir fisik atau transfer manual melalui koordinasi chat WhatsApp.
+Manajemen Stok Real-Time: Tidak ada perhitungan pengurangan bahan baku berbasis resep secara otomatis. Status inventaris hanya bersifat indikator biner (Tersedia / Habis) yang diubah manual oleh staf.
+Registrasi & Akun Pelanggan Publik: Calon konsumen tidak diwajibkan mendaftar akun atau login untuk melihat katalog. Antarmuka publik sepenuhnya terbuka dan stateless.
+5. Kriteria Keberhasilan & Spesifikasi Deployment
+5.1 Kriteria Keberhasilan Teknis & Pengguna
+Performa Katalog Publik: Waktu muat halaman pertama (First Contentful Paint) berada di bawah 2 detik pada koneksi jaringan seluler standar (4G) untuk memastikan pengalaman pengguna yang mulus di perangkat smartphone.
+Responsivitas Antarmuka: Desain antarmuka beradaptasi sempurna dengan orientasi mobile-first (resolusi 360px ke atas) tanpa pergeseran tata letak (zero Cumulative Layout Shift).
+Usabilitas CMS Admin: Staf atau pemilik dapat memperbarui status stok menu (dari "Tersedia" menjadi "Habis") dalam kurun waktu kurang dari 1 menit menggunakan perangkat smartphone atau laptop.
+Keandalan Logging: API pencatatan klik interaksi mampu merespons secara asinkron (non-blocking) sehingga tidak menghambat navigasi pengguna ke aplikasi WhatsApp.
+5.2 Spesifikasi Lingkungan Deployment
+Backend: PHP 8.2+, Framework Laravel, Database MariaDB/MySQL.
+Keamanan: TLS/SSL terpasang aktif (HTTPS), proteksi CSRF, dan pembatasan rate limiting pada endpoint publik logging.
+Server Target: Cloud Staging Environment yang dapat diakses oleh tim penguji dan pemilik bisnis untuk verifikasi User Acceptance Testing (UAT).
+
